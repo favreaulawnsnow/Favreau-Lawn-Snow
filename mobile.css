@@ -121,3 +121,5 @@ footer .brand .brand-logo{width:96px;height:96px}
 .mobile-shortcuts a{font-size:.82rem;padding:8px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+@media(max-width:850px){.cities div:last-child{padding:12px 14px}.mobile-nav-panel{max-height:calc(100dvh - 150px)}.mobile-menu summary{white-space:nowrap}.form-card .fine a{display:inline-flex;align-items:center;min-height:44px}.extra-services .card{min-width:0}}
