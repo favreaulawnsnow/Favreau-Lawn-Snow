@@ -96,7 +96,10 @@
     call.href = "tel:+19132637529"; call.className = "text-link"; call.textContent = "Call";
     const sms = document.createElement("a");
     sms.href = "sms:+19132637529"; sms.className = "text-link"; sms.textContent = "Text 913-263-7529";
-    fallback.append(call, " or ", sms, ".");
+    const email = document.createElement("a");
+    email.className = "text-link"; email.textContent = "Email your request";
+    email.href = "mailto:favreau.lawn.snow@gmail.com";
+    fallback.append(call, " or ", sms, " · ", email, ".");
     form.append(status, fallback);
     let busy = false;
     form.addEventListener("submit", async function sendServiceRequest(event) {
@@ -105,16 +108,27 @@
       busy = true; button.disabled = true; button.textContent = "Sending…";
       form.setAttribute("aria-busy", "true");
       status.style.color = "inherit"; status.textContent = "Sending your request…";
-      fallback.hidden = true;
+      fallback.hidden = false;
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 15000);
+      let timeout;
+      const deadline = new Promise((_, reject) => {
+        timeout = setTimeout(() => {
+          reject(new Error("Submission deadline exceeded"));
+          controller.abort();
+        }, 8000);
+      });
       try {
         const action = new URL(form.action);
         if (action.origin !== "https://formsubmit.co") throw new Error("Unexpected endpoint");
         const endpoint = action.origin + "/ajax" + action.pathname;
         const data = Object.fromEntries(new FormData(form).entries());
+        const body = Object.entries(data).filter(([key, value]) => !key.startsWith("_") && value).map(([key, value]) => key + ": " + value).join("\n");
+        const subject = form.id === "quote-form" ? "Website quote request" : "Customer center request";
+        email.href = "mailto:favreau.lawn.snow@gmail.com?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+        sms.href = "sms:+19132637529" + (/iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&body=" : "?body=") + encodeURIComponent(subject + "\n" + body);
         // FormSubmit uses its AJAX endpoint without a separate CAPTCHA page.
         // Keep the existing honeypot; do not add automatic retries.
+        const request = (async () => {
         const response = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json", "Accept": "application/json" },
@@ -123,6 +137,9 @@
           credentials: "omit"
         });
         const result = await response.json();
+        return {response, result};
+        })();
+        const {response, result} = await Promise.race([request, deadline]);
         const message = typeof result?.message === "string" ? result.message : "";
         if (!response.ok || !(result?.success === true || result?.success === "true") ||
             /activat|confirm your email|verify your email|captcha|not sent|fail|error|invalid|spam|limit|blocked|not found/i.test(message)) {
@@ -130,10 +147,11 @@
         }
         status.style.color = "#a3e5af";
         status.textContent = "Thank you! Your request was accepted. Our team will contact you soon.";
+        fallback.hidden = true;
         form.reset();
       } catch (error) {
         status.style.color = "#ffaaa9";
-        status.textContent = "We couldn't confirm your request was received. Your details are still here. Please call or text us to confirm before submitting again.";
+        status.textContent = "We couldn’t confirm delivery. Your details are still here. Text or email your request using the links below, or call us to confirm. Please avoid submitting twice.";
         fallback.hidden = false;
       } finally {
         clearTimeout(timeout); busy = false; button.disabled = false;
