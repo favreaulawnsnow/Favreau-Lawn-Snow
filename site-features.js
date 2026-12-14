@@ -78,6 +78,70 @@
     // These events represent browser submission attempts, not confirmed delivery.
     // Never send form values, names, emails, phone numbers or addresses to analytics.
   });
+
+  // Keep visitors on our site and never report success on a timeout or rejected submission.
+  for (const form of document.querySelectorAll("#quote-form, #customer-form")) {
+    const button = form.querySelector('button[type="submit"]');
+    if (!button || !window.fetch || !window.AbortController) continue;
+    const originalLabel = button.textContent;
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    status.style.cssText = "margin:12px 0;font-weight:650;overflow-wrap:anywhere";
+    const fallback = document.createElement("p");
+    fallback.hidden = true;
+    fallback.style.cssText = "margin:10px 0";
+    fallback.append("Need help? ");
+    const call = document.createElement("a");
+    call.href = "tel:+19132637529"; call.className = "text-link"; call.textContent = "Call";
+    const sms = document.createElement("a");
+    sms.href = "sms:+19132637529"; sms.className = "text-link"; sms.textContent = "Text 913-263-7529";
+    fallback.append(call, " or ", sms, ".");
+    form.append(status, fallback);
+    let busy = false;
+    form.addEventListener("submit", async function sendServiceRequest(event) {
+      event.preventDefault();
+      if (busy || !form.reportValidity()) return;
+      busy = true; button.disabled = true; button.textContent = "Sending…";
+      form.setAttribute("aria-busy", "true");
+      status.style.color = "inherit"; status.textContent = "Sending your request…";
+      fallback.hidden = true;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15000);
+      try {
+        const action = new URL(form.action);
+        if (action.origin !== "https://formsubmit.co") throw new Error("Unexpected endpoint");
+        const endpoint = action.origin + "/ajax" + action.pathname;
+        const data = Object.fromEntries(new FormData(form).entries());
+        // FormSubmit uses its AJAX endpoint without a separate CAPTCHA page.
+        // Keep the existing honeypot; do not add automatic retries.
+        const response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify(data),
+          signal: controller.signal,
+          credentials: "omit"
+        });
+        const result = await response.json();
+        const message = typeof result?.message === "string" ? result.message : "";
+        if (!response.ok || !(result?.success === true || result?.success === "true") ||
+            /activat|confirm your email|verify your email|captcha|not sent|fail|error|invalid|spam|limit|blocked|not found/i.test(message)) {
+          throw new Error("Submission not confirmed");
+        }
+        status.style.color = "#a3e5af";
+        status.textContent = "Thank you! Your request was accepted. Our team will contact you soon.";
+        form.reset();
+      } catch (error) {
+        status.style.color = "#ffaaa9";
+        status.textContent = "We couldn't confirm your request was received. Your details are still here. Please call or text us to confirm before submitting again.";
+        fallback.hidden = false;
+      } finally {
+        clearTimeout(timeout); busy = false; button.disabled = false;
+        button.textContent = originalLabel; form.removeAttribute("aria-busy");
+      }
+    });
+  }
+
   document.querySelectorAll("#our-work .comparison").forEach(function(original,index){
     const imgs=original.querySelectorAll("img"); if(imgs.length!==2)return;
     const slider=document.createElement("div");slider.className="compare-slider";
