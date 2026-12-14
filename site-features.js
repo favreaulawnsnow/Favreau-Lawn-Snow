@@ -1,6 +1,23 @@
 /* Shared site interactions. No analytics calls are sent until configured. */
 (function () {
   "use strict";
+  const menu = document.querySelector(".mobile-menu");
+  if (menu) {
+    menu.addEventListener("click", function(e) {
+      if (e.target.closest("a[href]")) menu.open = false;
+    });
+    document.addEventListener("click", function(e) {
+      if (menu.open && !menu.contains(e.target)) menu.open = false;
+    });
+    document.addEventListener("keydown", function(e) {
+      if (e.key === "Escape" && menu.open) {
+        menu.open = false;
+        menu.querySelector("summary").focus();
+      }
+    });
+    const wide = window.matchMedia("(min-width:1101px)");
+    wide.addEventListener?.("change", function(e) { if(e.matches) menu.open = false; });
+  }
   const GA_ID = ""; // Add your real GA4 measurement ID, e.g. G-XXXXXXXXXX.
   const SITE_URL = ""; // Add the confirmed live website origin, if different from location.origin.
   const validGA = /^G-[A-Z0-9]+$/.test(GA_ID);
