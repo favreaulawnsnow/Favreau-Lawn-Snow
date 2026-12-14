@@ -61,7 +61,7 @@
     // These events represent browser submission attempts, not confirmed delivery.
     // Never send form values, names, emails, phone numbers or addresses to analytics.
   });
-  document.querySelectorAll(".comparison").forEach(function(original,index){
+  document.querySelectorAll("#our-work .comparison").forEach(function(original,index){
     const imgs=original.querySelectorAll("img"); if(imgs.length!==2)return;
     const slider=document.createElement("div");slider.className="compare-slider";
     const before=imgs[0].cloneNode();const after=imgs[1].cloneNode();after.classList.add("after");
