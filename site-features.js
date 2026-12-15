@@ -107,10 +107,10 @@
       if (busy || !form.reportValidity()) return;
       busy = true; button.disabled = true; button.textContent = "Sending…";
       form.setAttribute("aria-busy", "true");
-      status.style.color = "inherit"; status.textContent = "Sending your request…";
+      status.style.color = "inherit"; status.textContent = "Sending your request now. No page reload needed."
       fallback.hidden = false;
       const controller = new AbortController();
-      let timeout;
+      let timeout, slowNotice;
       const deadline = new Promise((_, reject) => {
         timeout = setTimeout(() => {
           reject(new Error("Submission deadline exceeded"));
@@ -128,11 +128,16 @@
         sms.href = "sms:+19132637529" + (/iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&body=" : "?body=") + encodeURIComponent(subject + "\n" + body);
         // FormSubmit uses its AJAX endpoint without a separate CAPTCHA page.
         // Keep the existing honeypot; do not add automatic retries.
+        slowNotice = setTimeout(() => {
+          status.textContent = "Still sending. You can text or call us if you need immediate help.";
+        }, 1200);
         const request = (async () => {
         const response = await fetch(endpoint, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "Accept": "application/json" },
-          body: JSON.stringify(data),
+          // URL-encoded form data avoids the cross-origin JSON preflight.
+          headers: { "Accept": "application/json" },
+          body: new URLSearchParams(data),
+          keepalive: true,
           signal: controller.signal,
           credentials: "omit"
         });
@@ -147,6 +152,7 @@
         }
         status.style.color = "#a3e5af";
         status.textContent = "Thank you! Your request was accepted. Our team will contact you soon.";
+        track(form.id === "quote-form" ? "quote_form_accepted" : "customer_request_accepted");
         fallback.hidden = true;
         form.reset();
       } catch (error) {
@@ -154,7 +160,7 @@
         status.textContent = "We couldn’t confirm delivery. Your details are still here. Text or email your request using the links below, or call us to confirm. Please avoid submitting twice.";
         fallback.hidden = false;
       } finally {
-        clearTimeout(timeout); busy = false; button.disabled = false;
+        clearTimeout(timeout); clearTimeout(slowNotice); busy = false; button.disabled = false;
         button.textContent = originalLabel; form.removeAttribute("aria-busy");
       }
     });
