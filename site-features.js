@@ -98,7 +98,7 @@
     sms.href = "sms:+19132637529"; sms.className = "text-link"; sms.textContent = "Text 913-263-7529";
     const email = document.createElement("a");
     email.className = "text-link"; email.textContent = "Email your request";
-    email.href = "mailto:favreau.lawn.snow@gmail.com";
+    email.href = "mailto:info@favreaulawn.com";
     fallback.append(call, " or ", sms, " · ", email, ".");
     form.append(status, fallback);
     let busy = false;
@@ -125,7 +125,7 @@
         data.form_type = form.id === "quote-form" ? "Quote request" : "Customer center request";
         const body = Object.entries(data).filter(([key, value]) => !key.startsWith("_") && value).map(([key, value]) => key + ": " + value).join("\n");
         const subject = form.id === "quote-form" ? "Website quote request" : "Customer center request";
-        email.href = "mailto:favreau.lawn.snow@gmail.com?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+        email.href = "mailto:info@favreaulawn.com?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
         sms.href = "sms:+19132637529" + (/iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&body=" : "?body=") + encodeURIComponent(subject + "\n" + body);
         // Formspree stores accepted submissions and handles notification delivery.
         // Keep the existing honeypot; do not add automatic retries.
