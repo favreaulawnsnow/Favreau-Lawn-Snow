@@ -119,17 +119,15 @@
       });
       try {
         const action = new URL(form.action);
-        const isFormspree = action.origin === "https://formspree.io" && /^\/f\/[a-zA-Z0-9]+\/?$/.test(action.pathname);
-        const isFormSubmit = action.origin === "https://formsubmit.co";
-        if (!isFormspree && !isFormSubmit) throw new Error("Unexpected endpoint");
-        const endpoint = isFormspree ? action.href : action.origin + "/ajax" + action.pathname;
+        if (action.href !== "https://formspree.io/f/mjyrrokv") throw new Error("Unexpected endpoint");
+        const endpoint = action.href;
         const data = Object.fromEntries(new FormData(form).entries());
-        if (isFormspree) { delete data._template; data._gotcha = data._honey || ""; delete data._honey; data.form_type = form.id === "quote-form" ? "Quote request" : "Customer center request"; }
+        data.form_type = form.id === "quote-form" ? "Quote request" : "Customer center request";
         const body = Object.entries(data).filter(([key, value]) => !key.startsWith("_") && value).map(([key, value]) => key + ": " + value).join("\n");
         const subject = form.id === "quote-form" ? "Website quote request" : "Customer center request";
         email.href = "mailto:favreau.lawn.snow@gmail.com?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
         sms.href = "sms:+19132637529" + (/iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&body=" : "?body=") + encodeURIComponent(subject + "\n" + body);
-        // FormSubmit uses its AJAX endpoint without a separate CAPTCHA page.
+        // Formspree stores accepted submissions and handles notification delivery.
         // Keep the existing honeypot; do not add automatic retries.
         slowNotice = setTimeout(() => {
           status.textContent = "Still sending. You can text or call us if you need immediate help.";
@@ -140,7 +138,6 @@
           // URL-encoded form data avoids the cross-origin JSON preflight.
           headers: { "Accept": "application/json" },
           body: new URLSearchParams(data),
-          keepalive: true,
           signal: controller.signal,
           credentials: "omit"
         });
@@ -149,13 +146,13 @@
         })();
         const {response, result} = await Promise.race([request, deadline]);
         const message = typeof result?.message === "string" ? result.message : "";
-        const accepted = isFormspree ? result?.ok === true : (result?.success === true || result?.success === "true");
+        const accepted = result?.ok === true;
         if (!response.ok || !accepted ||
             /activat|confirm your email|verify your email|captcha|not sent|fail|error|invalid|spam|limit|blocked|not found/i.test(message)) {
           throw new Error("Submission not confirmed");
         }
         status.style.color = "#a3e5af";
-        status.textContent = "Thank you! Your request was accepted. Our team will contact you soon.";
+        status.textContent = "Thank you! Your request has been received. Our team will contact you soon.";
         track(form.id === "quote-form" ? "quote_form_accepted" : "customer_request_accepted");
         fallback.hidden = true;
         form.reset();
