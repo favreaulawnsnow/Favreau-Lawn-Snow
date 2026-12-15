@@ -119,9 +119,12 @@
       });
       try {
         const action = new URL(form.action);
-        if (action.origin !== "https://formsubmit.co") throw new Error("Unexpected endpoint");
-        const endpoint = action.origin + "/ajax" + action.pathname;
+        const isFormspree = action.origin === "https://formspree.io" && /^\/f\/[a-zA-Z0-9]+\/?$/.test(action.pathname);
+        const isFormSubmit = action.origin === "https://formsubmit.co";
+        if (!isFormspree && !isFormSubmit) throw new Error("Unexpected endpoint");
+        const endpoint = isFormspree ? action.href : action.origin + "/ajax" + action.pathname;
         const data = Object.fromEntries(new FormData(form).entries());
+        if (isFormspree) { delete data._template; data._gotcha = data._honey || ""; delete data._honey; data.form_type = form.id === "quote-form" ? "Quote request" : "Customer center request"; }
         const body = Object.entries(data).filter(([key, value]) => !key.startsWith("_") && value).map(([key, value]) => key + ": " + value).join("\n");
         const subject = form.id === "quote-form" ? "Website quote request" : "Customer center request";
         email.href = "mailto:favreau.lawn.snow@gmail.com?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
@@ -146,7 +149,8 @@
         })();
         const {response, result} = await Promise.race([request, deadline]);
         const message = typeof result?.message === "string" ? result.message : "";
-        if (!response.ok || !(result?.success === true || result?.success === "true") ||
+        const accepted = isFormspree ? result?.ok === true : (result?.success === true || result?.success === "true");
+        if (!response.ok || !accepted ||
             /activat|confirm your email|verify your email|captcha|not sent|fail|error|invalid|spam|limit|blocked|not found/i.test(message)) {
           throw new Error("Submission not confirmed");
         }
